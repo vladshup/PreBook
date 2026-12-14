@@ -12,7 +12,7 @@ import zipfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 SYSTEM_PROMPT = """Ты редактор текста для многоголосой озвучки моделью Fish Audio Drama 3.
 Расставляй теги, НЕ изменяя содержимое текста.

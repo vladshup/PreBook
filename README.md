@@ -1,6 +1,8 @@
 # PreBook
 
-[![release](https://img.shields.io/badge/release-v0.1.0-green)](https://github.com/vladshup/PreBook/releases/tag/v0.1.0)
+[![release](https://img.shields.io/badge/release-v0.1.1-green)](https://github.com/vladshup/PreBook/releases/tag/v0.1.1)
+
+**Русский** · [English](README.en.md)
 
 Предобработка текстов для многоголосой озвучки: `.txt`, `.fb2`, `.fb2.zip` на входе, `.txt` с тегами на выходе. Два формата результата: **Fish Audio Drama 3** (`<|speaker:N|>`) и **Tiny-Vanya** (`♂` / `♀`). Озвучка работает отдельно — утилита только готовит для неё текст.
 
@@ -14,14 +16,47 @@
 
 ## Запуск LLM
 
-Нужен llama.cpp server с OpenAI-совместимым API:
+Рекомендуемая модель — **Gemma 4 26B-A4B-it** (MoE, ~4B активных параметров на токен). Вместо прежней dense `gemma-4-31B` она заметно быстрее при том же качестве следования инструкциям.
 
-    huggingface-cli download unsloth/gemma-4-31B-it-GGUF gemma-4-31B-it-Q4_K_M.gguf --local-dir models
-    llama-server -m models/gemma-4-31B-it-Q4_K_M.gguf --alias gemma4 --port 8080 -c 32768 -ngl 99
+### Движки
 
-`Gemma 4 31B` — dense-модель на 30.7B, Q4_K_M ≈ 19 ГБ; при 128 ГБ ОЗУ работает и при неполной загрузке в VRAM (уменьшите `-ngl`).
+- **Basalt** — рекомендуемый для Gemma 4: официальная поддержка `gemma4`, NVFP4-паки, OpenAI- и Anthropic-совместимый API, встроенный драфтер. Не используйте устаревший форк-пак `Bottega-Alu/Gemma-4-26B-A4B-it-Basalt`: он помечен superseded с 2026-11-30.
+- **Strata** — родительский движок (Basalt — его форк), тоже умеет NVFP4 на Blackwell (sm_120) и OpenAI API. Поддержка Gemma 4 зависит от версии: в задокументированном списке моделей Strata её нет, поэтому для Gemma 4 берите Basalt.
+- **llama.cpp server** — самый простой вариант с GGUF, подходит для квантов Q6/Q8.
 
-Важно: `-c` должен быть не меньше 16384 (лучше 32768). При `n_ctx=4096` ответ на фрагмент в 10k символов обрезается по `finish_reason: length`; утилита сама дробит такой фрагмент, но это заметно медленнее.
+### Вариант 1: Basalt + NVFP4 (лучший по скорости на 16 ГБ)
+
+    hf download jesdga/Gemma-4-Basalt Gemma-4-26B-A4B-it-NVFP4-F8.basalt --local-dir models
+
+`basalt_config.json`:
+
+    {
+      "version": 2,
+      "server": { "host": "127.0.0.1", "port": 8080 },
+      "models": [
+        {
+          "alias": "gemma4",
+          "model": "models/Gemma-4-26B-A4B-it-NVFP4-F8.basalt",
+          "kv": "fp8",
+          "max-context": 8192
+        }
+      ]
+    }
+
+    .\bin\basalt.exe serve --config basalt_config.json
+
+Пак 18.4 ГБ: NVFP4-эксперты, FP8-внимание и MLP; эксперты, не поместившиеся в VRAM, читаются из системной ОЗУ. `kv: fp8` обязателен — значение `int8` движок отвергает.
+
+Замер на RTX 5060 Ti 16 ГБ: префилл ≈ 1600 ток/с, генерация ≈ 160 ток/с.
+
+### Вариант 2: llama.cpp + GGUF Q6_K / Q8_0 (выше точность)
+
+    huggingface-cli download unsloth/gemma-4-26B-A4B-it-GGUF gemma-4-26B-A4B-it-Q8_0.gguf --local-dir models
+    llama-server -m models/gemma-4-26B-A4B-it-Q8_0.gguf --alias gemma4 --port 8080 -c 16384 -ngl 99
+
+Q6_K ≈ 23 ГБ, Q8_0 ≈ 27 ГБ — в 16 ГБ VRAM не влезают, часть слоёв уедет в CPU; это медленнее NVFP4-пака, но ближе к BF16 по качеству. Для сравнения, по замеру Basalt KLD 0.0293 у NVFP4-F8 против 0.0146 у GGUF Q4_K_M.
+
+Важно: `-c` (или `--max-context`) не меньше 8192, лучше 16384. При 4096 ответ на фрагмент в 10k символов обрезается по `finish_reason: length`; утилита сама дробит такой фрагмент, но это заметно медленнее. Утилита также шлёт `reasoning_effort: none`, чтобы размышления модели не попадали в JSON.
 
 ## Использование
 
@@ -29,7 +64,7 @@ HTML-GUI (рекомендуется):
 
     python web_gui.py        # открывает http://127.0.0.1:8767
 
-Или готовый exe (после `build.bat`): `dist\PreBook.exe` — распаковывает GUI изнутри, ничего ставить не надо.
+Или готовый exe (после `build.bat`): `dist\PreBook.exe` — распаковывает GUI изнутри, ничего ставить не надо. Интерфейс переключается RU/EN кнопкой в правом верхнем углу; по умолчанию русский.
 
 Старый tkinter-GUI: `python gui.py`. CLI (пакетная обработка папки): `python prebook.py input output`.
 
@@ -49,7 +84,7 @@ HTML-GUI (рекомендуется):
 
     build.bat
 
-Получается `dist\PreBook.exe` (onefile, без консоли). LLama.cpp-сервер и его модель не входят в поставку — запускайте их отдельно.
+Получается `dist\PreBook.exe` (onefile, без консоли). Сервер LLM (Basalt, Strata или llama.cpp) и модель не входят в поставку — запускайте их отдельно.
 
 ## Тесты
 

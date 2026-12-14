@@ -70,7 +70,7 @@ def settings():
 def start(body: RunIn):
     global _busy
     if _busy:
-        return {"ok": False, "message": "уже идёт обработка"}
+        return {"ok": False, "message": "уже идёт обработка", "code": "busy"}
     profile = body.profile if body.profile in ("drama3", "tinyvanya") else "drama3"
     cfg = Config(
         profile=profile, endpoint=body.endpoint.strip(), model=body.model.strip(),
