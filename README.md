@@ -1,5 +1,7 @@
 # PreBook
 
+[![release](https://img.shields.io/badge/release-v0.1.0-green)](https://github.com/vladshup/PreBook/releases/tag/v0.1.0)
+
 Предобработка текстов для многоголосой озвучки: `.txt`, `.fb2`, `.fb2.zip` на входе, `.txt` с тегами на выходе. Два формата результата: **Fish Audio Drama 3** (`<|speaker:N|>`) и **Tiny-Vanya** (`♂` / `♀`). Озвучка работает отдельно — утилита только готовит для неё текст.
 
 ## Что делает
