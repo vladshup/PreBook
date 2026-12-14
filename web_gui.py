@@ -19,7 +19,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from prebook import Config, run_batch
+from prebook import Config, VERSION, run_batch
 
 FROZEN = getattr(sys, "frozen", False)
 BASE = Path(sys.executable).parent if FROZEN else Path(__file__).resolve().parent
@@ -62,7 +62,7 @@ def index():
 @app.get("/api/settings")
 def settings():
     cfg = Config.load(SETTINGS)
-    return {**asdict(cfg), "input_dir": str(BASE / "input"),
+    return {**asdict(cfg), "version": VERSION, "input_dir": str(BASE / "input"),
             "output_dir": str(BASE / "output")}
 
 

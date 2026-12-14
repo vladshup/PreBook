@@ -23,6 +23,7 @@ async function loadSettings() {
     $('do_normalize').checked = !!s.do_normalize;
     $('do_intonation').checked = !!s.do_intonation;
     $('do_voices').checked = !!s.do_voices;
+    if (s.version) $('version').textContent = 'v' + s.version;
   } catch (e) {}
 }
 
