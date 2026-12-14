@@ -1,0 +1,11 @@
+{
+  "profile": "drama3",
+  "endpoint": "http://127.0.0.1:8080/v1/chat/completions",
+  "model": "gemma4",
+  "do_normalize": true,
+  "do_intonation": true,
+  "do_voices": false,
+  "chunk_chars": 10000,
+  "temperature": 0.2,
+  "timeout": 600
+}

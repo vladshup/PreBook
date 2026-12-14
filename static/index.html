@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PreBook — разметка текста</title>
+  <style>
+    body { margin:0; background:#12151a; color:#e6e9ee; font:14px/1.5 Segoe UI, sans-serif; }
+    .wrap { max-width:1100px; margin:0 auto; padding:24px; }
+    h1 { font-size:20px; margin:0 0 4px; }
+    .hint { color:#99a3b3; margin:0 0 18px; }
+    .card { background:#1b2028; border:1px solid #2b323d; border-radius:10px; padding:16px; margin-bottom:16px; }
+    .row { display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin-bottom:12px; }
+    label { display:block; color:#99a3b3; font-size:12px; margin-bottom:4px; }
+    input, select, textarea { width:100%; box-sizing:border-box; background:#10141a; color:#e6e9ee;
+      border:1px solid #313a47; border-radius:6px; padding:8px; font:inherit; }
+    .grow { flex:1 1 260px; }
+    .small { width:150px; }
+    .checks label { display:flex; align-items:center; gap:6px; color:#e6e9ee; font-size:14px; white-space:nowrap; }
+    .checks input { width:auto; }
+    button { background:#2f6fed; color:#fff; border:0; border-radius:6px; padding:9px 16px; cursor:pointer; font:inherit; }
+    button:disabled { opacity:.5; cursor:default; }
+    button.ghost { background:#2b323d; margin-left:8px; }
+    pre { white-space:pre-wrap; background:#10141a; border:1px solid #2b323d; border-radius:6px;
+      padding:10px; color:#99a3b3; min-height:60px; max-height:420px; overflow:auto; }
+    .status { color:#99a3b3; margin-left:12px; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <h1>PreBook — подготовка текста для озвучки</h1>
+  <p class="hint">Нужен запущенный llama.cpp-сервер с OpenAI-совместимым API. Drama 3 → <code>&lt;|speaker:N|&gt;</code> и ремарки; Tiny-Vanya → <code>♂</code>/<code>♀</code>, ремарки отбрасываются.</p>
+  <div class="card">
+    <div class="row">
+      <div class="grow"><label for="input_dir">Папка input</label><input id="input_dir"></div>
+      <div class="grow"><label for="output_dir">Папка output</label><input id="output_dir"></div>
+      <div class="small"><label for="profile">Формат</label><select id="profile">
+        <option value="drama3">Drama 3</option><option value="tinyvanya">Tiny-Vanya ♂/♀</option></select></div>
+    </div>
+    <div class="row">
+      <div class="grow"><label for="endpoint">llama-server URL</label><input id="endpoint"></div>
+      <div class="grow"><label for="model">Модель (alias)</label><input id="model"></div>
+      <div class="small"><label for="chunk_chars">Фрагмент, симв.</label><input id="chunk_chars" type="number"></div>
+      <div class="small"><label for="temperature">Temperature</label><input id="temperature" type="number" step="0.05"></div>
+      <div class="small"><label for="timeout">Таймаут, с</label><input id="timeout" type="number"></div>
+    </div>
+    <div class="row checks">
+      <label><input id="do_normalize" type="checkbox"> Нормализация</label>
+      <label><input id="do_intonation" type="checkbox"> Интонация [ремарки]</label>
+      <label><input id="do_voices" type="checkbox"> Голоса</label>
+    </div>
+    <div class="row">
+      <button id="run">Обработать папку</button>
+      <button id="stop" class="ghost" disabled>Стоп</button>
+      <button id="exit" class="ghost">Выход</button>
+      <span class="status" id="status"></span>
+    </div>
+  </div>
+  <div class="card">
+    <label>Журнал</label>
+    <pre id="log"></pre>
+  </div>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>
