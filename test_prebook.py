@@ -3,10 +3,11 @@ import re
 import tempfile
 import unittest
 import zipfile
+from unittest.mock import patch
 from pathlib import Path
 
 from prebook import (Config, _apply_segments, _tag_for, chunk_text, normalize,
-                     read_fb2, read_input)
+                     read_fb2, read_input, run_batch)
 
 FB2 = """<?xml version="1.0"?>
 <FictionBook xmlns="http://www.fictionbook.org/NS/FictionBook2">
@@ -122,6 +123,46 @@ class PreBookTests(unittest.TestCase):
         tiny = normalize_llm(src, Config(profile='tinyvanya'), print, None, fake_llm)
         self.assertEqual(drama, 'Они все ушли. Он всё понял.\n')
         self.assertEqual(tiny, 'Они все ушли. Он всё понял.\n')
+
+
+    def test_yo_uses_process_yo_without_stress(self):
+        import yo_norm
+
+        class FakeAccentizer:
+            def process_yo(self, text):
+                return text.replace("елки", "ёлки")
+
+            def process_all(self, text):
+                raise AssertionError("process_all must not be called")
+
+        with patch.object(yo_norm, "_ACCENTIZER", FakeAccentizer()):
+            self.assertEqual(yo_norm.restore_yo("Все елки", lambda _: None), "Все ёлки")
+
+    def test_batch_runs_yo_before_llm_normalization(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "input").mkdir()
+            (root / "input" / "book.txt").write_text("Все елки зеленые.", "utf-8")
+            cfg = Config(do_normalize=True, do_llm_norm=True,
+                         do_voices=False, do_intonation=False)
+            events = []
+
+            def yo(text, log):
+                events.append("yo")
+                return text.replace("елки", "ёлки")
+
+            def llm(text, cfg, log, cancel, call_llm):
+                events.append("llm")
+                self.assertIn("ёлки", text)
+                return text
+
+            with patch("prebook.restore_yo", side_effect=yo), \
+                    patch("prebook.normalize_llm", side_effect=llm):
+                result = run_batch(root / "input", root / "output", cfg, log=lambda _: None)
+            self.assertEqual(result, (1, 0))
+            self.assertEqual(events, ["yo", "llm"])
+            self.assertEqual((root / "output" / "book.txt").read_text("utf-8"),
+                             "Все ёлки зеленые.\n")
 
 
 if __name__ == "__main__":

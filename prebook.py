@@ -14,6 +14,7 @@ from pathlib import Path
 
 from dict_norm import apply_dict
 from norm_steps import normalize_llm
+from yo_norm import restore_yo
 
 BASE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 VERSION = "0.2.0"
@@ -428,8 +429,10 @@ def run_batch(in_dir: Path, out_dir: Path, cfg: Config, log=print, cancel=None) 
                 if cfg.do_normalize:
                     text = normalize(text)
                     text = apply_dict(text, BASE / "norm_dict.txt")
-                    if cfg.do_llm_norm and not (cancel is not None and cancel.is_set()):
-                        text = normalize_llm(text, cfg, log, cancel, _call_llm)
+                    if not (cancel is not None and cancel.is_set()):
+                        text = restore_yo(text, log)
+                        if cfg.do_llm_norm:
+                            text = normalize_llm(text, cfg, log, cancel, _call_llm)
                 text = tag_text(text, cfg, log, cancel)
                 target = out_dir / f"{stem}.txt"
                 target.write_text(text, "utf-8")

@@ -8,9 +8,11 @@ Text preprocessing for multi-voice narration: input `.txt`, `.fb2`, `.fb2.zip`; 
 
 ## What it does
 
-1. **Normalization** (code + LLM): deterministic cleanup (hyphenated line breaks, NFKC, whitespace/ellipsis) plus a step-by-step LLM pipeline inspired by LLMnorm-GUI: `все/всё`, numbers to words, Latin transliteration, ALL-CAPS fixing, phonetic abbreviation reading. The `все/всё` step replaces only the target word, leaving the rest of the text byte-for-byte; other steps run only on sentences matching a regex. The stress mark `+` is always removed: Drama 3 does not understand it, and `♂/♀` markup is used for Drama 3 too. Disable with the “LLM normalization” checkbox. Before the LLM steps, `norm_dict.txt` next to the exe/project is applied (`key=value` case-insensitive, `key==value` exact, `$key=value` strict).
+1. **Normalization** (code + LLM): deterministic cleanup (hyphenated line breaks, NFKC, whitespace/ellipsis) plus a step-by-step LLM pipeline inspired by LLMnorm-GUI: `все/всё`, numbers to words, Latin transliteration, ALL-CAPS fixing, phonetic abbreviation reading. The `все/всё` step replaces only the target word, leaving the rest of the text byte-for-byte; other steps run only on sentences matching a regex. The stress mark `+` is always removed: Drama 3 does not understand it, and `♂/♀` markup is used for Drama 3 too. Basic normalization and `ё`-restoration are controlled by “Normalization”; LLM steps by “LLM normalization”. After basic normalization, `norm_dict.txt` next to the exe/project is applied (`key=value` case-insensitive, `key==value` exact, `$key=value` strict), then RUaccent `process_yo` restores `ё` without adding stress marks; LLM steps follow, starting with `все/всё`.
 2. **Intonation**: tags like `[очень тихо, шепотом]`, compatible with Drama 3 point tags (`[sighs]`, `[laughs]`, etc.).
 3. **Character voices**: `<|speaker:0|>` … `<|speaker:15|>` (Drama 3) or `♂` = M1 / `♀` = F1 (Tiny-Vanya). Names are bound to voices and carried across chunks. In Tiny-Vanya mode `[ ... ]` tags are dropped because the model does not understand them; author attributions inside a line (e.g. `– сказала Ульяна`) are split into a separate `♂` (M1) segment.
+
+On first use RUaccent downloads its models to the Hugging Face cache. If they are unavailable, `ё`-restoration is skipped with a log message and the remaining processing continues.
 
 The text is never rewritten: before inserting tags the tool checks that the non-whitespace characters match the source. If they differ, the chunk is left untagged.
 
@@ -96,3 +98,5 @@ Limitation: the hyphenation heuristic does not know every compound word — chec
 ## Credits
 
 The LLM normalization pipeline (`все/всё`, numbers, ALL-CAPS, abbreviations, surgical `patch`) is inspired by **[LLMnorm-GUI](https://4pda.to/forum/index.php?showtopic=1110815)**. Thanks to its author — [azimutspb](https://4pda.to/forum/index.php?showuser=143832).
+
+The `ё` restoration uses [RUaccent](https://github.com/Den4ikAI/ruaccent), inspired by [RUaccent-GUI](https://4pda.to/forum/index.php?showtopic=1110815&st=4960#entry145272491).
