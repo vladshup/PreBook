@@ -19,7 +19,7 @@ SYSTEM_PROMPT = """Ты редактор текста для многоголо�
 
 Теги:
 1. <|speaker:N|> — номер голоса персонажа, N от 0 до 15. Ставь в начале каждой реплики при смене говорящего.
-2. [короткая ремарка] — интонация, эмоция или звук: [очень тихо, шепотом], [с гневом], [грустно], [смеётся], [вздыхает]. Ставь только если это явно следует из текста, максимум одна на реплику. Уже имеющиеся ремарки в квадратных скобках сохраняй.
+2. [короткая ремарка] — интонация, эмоция или звук: [очень тихо, шепотом], [с гневом], [грустно], [смеётся], [вздыхает]. Ставь короткую ремарку (1–4 слова) на выразительные реплики, где эмоция, громкость, жест или авторское пояснение явно задают тон; ориентир — примерно одна ремарка на 2–3 реплики. Максимум одна на реплику, ремарка не заменяет слова текста. Уже имеющиеся ремарки в квадратных скобках сохраняй.
 
 Запрещено переписывать, сокращать, исправлять, добавлять или удалять слова исходного текста. Сохраняй пунктуацию и абзацы.
 
@@ -293,11 +293,11 @@ def _tag_for(seg: dict, cfg: Config, registry: dict) -> str:
     name = str(seg.get("name") or "").strip()
     if cfg.profile == "tinyvanya":
         voice = str(seg.get("voice") or "").strip().upper()
-        if voice not in ("M1", "F1") and name in registry:
+        if name in registry:  # закрепляем первое назначение, как в drama3
             voice = registry[name]
+        elif voice in ("M1", "F1") and name:
+            registry[name] = voice
         if cfg.do_voices and voice in ("M1", "F1"):
-            if name:
-                registry[name] = voice
             return "♂" if voice == "M1" else "♀"
         return ""
     sid = seg.get("speaker")
@@ -336,15 +336,22 @@ def _apply_segments(original: str, segments: list, cfg: Config, registry: dict[s
         if k < 0:  # модель изменила текст — не доверяем всему фрагменту
             return None
         start, end = idx[k], idx[k + len(frag_norm) - 1] + 1
-        prefix = original[cursor:start]
+        prefix, frag = original[cursor:start], original[start:end]
         tag = _tag_for(seg, cfg, registry)
         if tag:
+            # модель иногда роняет тире реплики — не ставим метку после тире
+            line = prefix.rsplit("\n", 1)[-1]
+            dash = re.search(r"([—–-]+)[ \t]*$", line)
+            if dash and not frag.lstrip().startswith(("—", "–", "-")):
+                cut = len(prefix) - len(line) + dash.start(1)
+                prefix = prefix[:cut] + prefix[cut + len(dash.group(1)) :]
+                frag = dash.group(1) + " " + frag.lstrip()
             trimmed = prefix.rstrip(" \t")
             head = trimmed.rstrip("\n")
             sep = "\n\n" if len(trimmed) - len(head) >= 2 else (" " if head else "")
-            out.extend((head, sep, tag + " ", original[start:end].lstrip()))
+            out.extend((head, sep, tag + " ", frag.lstrip()))
         else:
-            out.extend((prefix, original[start:end]))
+            out.extend((prefix, frag))
         cursor, norm_cursor = end, k + len(frag_norm)
     out.append(original[cursor:])
     return "".join(out)

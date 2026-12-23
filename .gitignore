@@ -5,4 +5,5 @@ build/
 models/
 input/
 output/
+testbooks/
 *.log

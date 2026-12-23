@@ -52,6 +52,7 @@ class PreBookTests(unittest.TestCase):
         registry = {}
         self.assertEqual(_tag_for({'voice': 'M1', 'name': 'Иван'}, cfg, registry), '♂')
         self.assertEqual(_tag_for({'voice': 'F1', 'name': 'Мария'}, cfg, registry), '♀')
+        self.assertEqual(_tag_for({'voice': 'F1', 'name': 'Иван'}, cfg, registry), '♂')  # голос закреплён за именем
         out = _apply_segments(
             'Привет.\n\nКак дела?',
             [{'voice': 'M1', 'name': 'Иван', 'text': 'Привет.'},
@@ -60,6 +61,16 @@ class PreBookTests(unittest.TestCase):
         self.assertTrue(out.startswith('♂ Привет.'))
         self.assertIn('♀ Как дела?', out)
         self.assertNotIn('speaker', out)
+
+    def test_dropped_dialogue_dash_stays_after_voice_tag(self):
+        cfg = Config(profile='tinyvanya')
+        out = _apply_segments(
+            '— Привет.\n\n— Как дела?',
+            [{'voice': 'M1', 'name': '', 'text': 'Привет.'},
+             {'voice': 'F1', 'name': '', 'text': 'Как дела?'}],
+            cfg, {})
+        self.assertTrue(out.startswith('♂ — Привет.'))
+        self.assertIn('♀ — Как дела?', out)
 
     def test_segments_preserve_text_and_add_tags(self):
         original = "Привет.\n\nКак дела?"
