@@ -1,3 +1,4 @@
+import json
 import re
 import tempfile
 import unittest
@@ -72,6 +73,15 @@ class PreBookTests(unittest.TestCase):
         self.assertTrue(out.startswith('♂ — Привет.'))
         self.assertIn('♀ — Как дела?', out)
 
+    def test_author_attribution_inside_replica_starts_new_male_line(self):
+        cfg = Config(profile='tinyvanya')
+        out = _apply_segments(
+            '— Привет, – сказал Иван.',
+            [{'voice': 'F1', 'name': '', 'text': '— Привет,'},
+             {'voice': 'M1', 'name': '', 'text': '– сказал Иван.'}],
+            cfg, {})
+        self.assertEqual(out, '♀ — Привет,\n\n♂ – сказал Иван.')
+
     def test_segments_preserve_text_and_add_tags(self):
         original = "Привет.\n\nКак дела?"
         segments = [
@@ -82,6 +92,36 @@ class PreBookTests(unittest.TestCase):
         self.assertTrue(out.startswith("<|speaker:0|> [очень тихо, шепотом] Привет."))
         self.assertIn("<|speaker:1|> Как дела?", out)
         self.assertEqual(re.sub(r"\s+", "", strip_tags(out)), re.sub(r"\s+", "", original))
+
+
+    def test_custom_dict_replaces_whole_words_only(self):
+        from dict_norm import apply_dict
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'norm_dict.txt'
+            path.write_text('СВО=эс-вэ-о\n$Точное=Замена\n', 'utf-8')
+            self.assertEqual(
+                apply_dict('Он на СВО погиб, своя книга, Точное и точное.', path),
+                'Он на эс-вэ-о погиб, своя книга, Замена и точное.')
+
+    def test_llm_norm_patches_only_target_tokens(self):
+        from norm_steps import patch_targets
+        pattern = re.compile(r'(?i)(?<!\w)вс[её](?!\w)')
+        self.assertEqual(
+            patch_targets('Они все ушли. 3 шт.', 'Они вс+е ушли. три штуки.', pattern),
+            'Они вс+е ушли. 3 шт.')
+        # при расхождении числа целевых слов исходник не трогаем
+        self.assertEqual(patch_targets('3 шт.', 'три штуки', re.compile(r'\d')), '3 шт.')
+
+    def test_llm_norm_drops_stress_for_all_profiles(self):
+        from norm_steps import normalize_llm
+        def fake_llm(prompt, cfg, log, system_prompt):
+            items = json.loads(prompt.split('Строки (JSON-массив):\n', 1)[1].splitlines()[0])
+            return [items[0].replace(' все ', ' вс+е '), items[1].replace(' все ', ' вс+ё ')], False
+        src = 'Они все ушли. Он все понял.\n'
+        drama = normalize_llm(src, Config(profile='drama3'), print, None, fake_llm)
+        tiny = normalize_llm(src, Config(profile='tinyvanya'), print, None, fake_llm)
+        self.assertEqual(drama, 'Они все ушли. Он всё понял.\n')
+        self.assertEqual(tiny, 'Они все ушли. Он всё понял.\n')
 
 
 if __name__ == "__main__":

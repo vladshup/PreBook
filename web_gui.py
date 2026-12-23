@@ -41,6 +41,7 @@ class RunIn(BaseModel):
     endpoint: str = "http://127.0.0.1:8080/v1/chat/completions"
     model: str = "gemma4"
     do_normalize: bool = True
+    do_llm_norm: bool = True
     do_intonation: bool = True
     do_voices: bool = True
     chunk_chars: int = 10000
@@ -74,7 +75,8 @@ def start(body: RunIn):
     profile = body.profile if body.profile in ("drama3", "tinyvanya") else "drama3"
     cfg = Config(
         profile=profile, endpoint=body.endpoint.strip(), model=body.model.strip(),
-        do_normalize=body.do_normalize, do_intonation=body.do_intonation,
+        do_normalize=body.do_normalize, do_llm_norm=body.do_llm_norm,
+        do_intonation=body.do_intonation,
         do_voices=body.do_voices, chunk_chars=body.chunk_chars,
         temperature=body.temperature, timeout=body.timeout,
     )

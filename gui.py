@@ -35,6 +35,7 @@ class App:
         self.endpoint = tk.StringVar(value=self.cfg.endpoint)
         self.model = tk.StringVar(value=self.cfg.model)
         self.do_normalize = tk.BooleanVar(value=self.cfg.do_normalize)
+        self.do_llm_norm = tk.BooleanVar(value=self.cfg.do_llm_norm)
         self.do_intonation = tk.BooleanVar(value=self.cfg.do_intonation)
         self.do_voices = tk.BooleanVar(value=self.cfg.do_voices)
         self.chunk_chars = tk.StringVar(value=str(self.cfg.chunk_chars))
@@ -57,6 +58,7 @@ class App:
         opts = ttk.Frame(frame)
         opts.grid(row=row, column=0, columnspan=4, sticky="w", pady=6)
         ttk.Checkbutton(opts, text="Нормализация", variable=self.do_normalize).pack(side="left", padx=(0, 12))
+        ttk.Checkbutton(opts, text="LLM-нормализация", variable=self.do_llm_norm).pack(side="left", padx=(0, 12))
         ttk.Checkbutton(opts, text="Интонация [ремарки]", variable=self.do_intonation).pack(side="left", padx=(0, 12))
         ttk.Checkbutton(opts, text="Голоса <|speaker:N|>", variable=self.do_voices).pack(side="left")
         row += 1
@@ -102,6 +104,7 @@ class App:
                 endpoint=self.endpoint.get().strip(),
                 model=self.model.get().strip(),
                 do_normalize=self.do_normalize.get(),
+                do_llm_norm=self.do_llm_norm.get(),
                 do_intonation=self.do_intonation.get(),
                 do_voices=self.do_voices.get(),
                 chunk_chars=int(self.chunk_chars.get()),

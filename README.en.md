@@ -8,25 +8,27 @@ Text preprocessing for multi-voice narration: input `.txt`, `.fb2`, `.fb2.zip`; 
 
 ## What it does
 
-1. **Normalization** (no LLM): joins hyphenated line breaks, NFKC, whitespace/ellipsis cleanup, line-break handling.
+1. **Normalization** (code + LLM): deterministic cleanup (hyphenated line breaks, NFKC, whitespace/ellipsis) plus a step-by-step LLM pipeline inspired by LLMnorm-GUI: `все/всё`, numbers to words, Latin transliteration, ALL-CAPS fixing, phonetic abbreviation reading. The `все/всё` step replaces only the target word, leaving the rest of the text byte-for-byte; other steps run only on sentences matching a regex. The stress mark `+` is always removed: Drama 3 does not understand it, and `♂/♀` markup is used for Drama 3 too. Disable with the “LLM normalization” checkbox. Before the LLM steps, `norm_dict.txt` next to the exe/project is applied (`key=value` case-insensitive, `key==value` exact, `$key=value` strict).
 2. **Intonation**: tags like `[очень тихо, шепотом]`, compatible with Drama 3 point tags (`[sighs]`, `[laughs]`, etc.).
-3. **Character voices**: `<|speaker:0|>` … `<|speaker:15|>` (Drama 3) or `♂` = M1 / `♀` = F1 (Tiny-Vanya). Names are bound to voices and carried across chunks. In Tiny-Vanya mode `[ ... ]` tags are dropped because the model does not understand them.
+3. **Character voices**: `<|speaker:0|>` … `<|speaker:15|>` (Drama 3) or `♂` = M1 / `♀` = F1 (Tiny-Vanya). Names are bound to voices and carried across chunks. In Tiny-Vanya mode `[ ... ]` tags are dropped because the model does not understand them; author attributions inside a line (e.g. `– сказала Ульяна`) are split into a separate `♂` (M1) segment.
 
 The text is never rewritten: before inserting tags the tool checks that the non-whitespace characters match the source. If they differ, the chunk is left untagged.
 
 ## Running the LLM
 
-Recommended model: **Gemma 4 26B-A4B-it** (MoE, about 4B active parameters per token). Compared with the old dense `gemma-4-31B` it is much faster at the same instruction-following quality.
+Recommended model: **Muse Glimmer 1.5 30B** (Basalt STQ 3.00bpw pack, ≈14.9 GB, alias `museglimmer`). On an RTX 5060 Ti 16 GB: ≈1600 tok/s prefill, ≈160 tok/s generation. On the `testbooks/` samples it preserved the text verbatim in every chunk and assigned voices consistently; intonation marks are moderate — the prompt is tuned for this model.
+
+Alternative: **Gemma 4 26B-A4B-it** (MoE, ≈4B active parameters): richer intonation marks, but on a 10k-character chunk it made a one-word typo that made the strict check drop all tags for that chunk. If you use Gemma, set `chunk_chars` to 2000–3000.
 
 ### Engines
 
-- **Basalt** — recommended for Gemma 4: official `gemma4` support, NVFP4 packs, OpenAI- and Anthropic-compatible APIs, built-in drafter. Do not use the outdated fork pack `Bottega-Alu/Gemma-4-26B-A4B-it-Basalt`: it has been marked superseded since 2026-11-30.
-- **Strata** — the parent engine (Basalt is a fork of it); also supports NVFP4 on Blackwell (sm_120) and the OpenAI API. Gemma 4 support depends on the version: the documented Strata model list does not include it, so use Basalt for Gemma 4.
-- **llama.cpp server** — the simplest option with GGUF; suitable for Q6/Q8 quantizations.
+- **Basalt** — recommended: OpenAI- and Anthropic-compatible API, NVFP4/STQ packs, built-in drafter. Do not use the outdated fork pack `Bottega-Alu/Gemma-4-26B-A4B-it-Basalt` (superseded since 2026-11-30).
+- **Strata** — the parent engine (Basalt is a fork of it), also supports NVFP4 on Blackwell (sm_120). Gemma 4 support depends on the version — use Basalt for Gemma 4.
+- **llama.cpp server** — fallback option with GGUF (Q6_K/Q8_0 for Gemma 4 26B).
 
-### Option 1: Basalt + NVFP4 (fastest on 16 GB)
+### Option 1: Basalt + Muse Glimmer 1.5 (recommended)
 
-    hf download jesdga/Gemma-4-Basalt Gemma-4-26B-A4B-it-NVFP4-F8.basalt --local-dir models
+    hf download florian862-art/Muse-Glimmer-1.5-30B-STQ-Basalt Muse-Glimmer-1.5-30B-STQ-3.00bpw-Attn3.50.basalt --local-dir models
 
 `basalt_config.json`:
 
@@ -35,30 +37,30 @@ Recommended model: **Gemma 4 26B-A4B-it** (MoE, about 4B active parameters per t
       "server": { "host": "127.0.0.1", "port": 8080 },
       "models": [
         {
-          "alias": "gemma4",
-          "model": "models/Gemma-4-26B-A4B-it-NVFP4-F8.basalt",
-          "kv": "fp8",
-          "max-context": 8192
+          "alias": "museglimmer",
+          "model": "models/Muse-Glimmer-1.5-30B-STQ-3.00bpw-Attn3.50.basalt",
+          "gpu": "0", "kv": "int8", "max-context": 131072, "max-running": 1, "vision": "dynamic"
         }
       ]
     }
 
     .\bin\basalt.exe serve --config basalt_config.json
 
-The 18.4 GB pack uses NVFP4 experts and FP8 attention/MLP; experts that do not fit in VRAM are streamed from system RAM. `kv: fp8` is required — the engine rejects `int8`.
+Your Basalt build must include the `museglimmer` architecture. Check `http://127.0.0.1:8080/health` → `"loaded": true`, then set “Model (alias)” to `museglimmer` in the GUI.
 
-Measured on an RTX 5060 Ti 16 GB: prefill ≈ 1600 tok/s, generation ≈ 160 tok/s.
+### Option 2: Gemma 4 26B-A4B (alternative)
 
-### Option 2: llama.cpp + GGUF Q6_K / Q8_0 (higher accuracy)
+    hf download jesdga/Gemma-4-Basalt Gemma-4-26B-A4B-it-NVFP4-F8.basalt --local-dir models
+    .\bin\basalt.exe serve --config Gemma-4-26B-A4B-it-NVFP4-F8.json   # alias gemma4, kv fp8
+
+Or GGUF via llama.cpp:
 
     huggingface-cli download unsloth/gemma-4-26B-A4B-it-GGUF gemma-4-26B-A4B-it-Q8_0.gguf --local-dir models
     llama-server -m models/gemma-4-26B-A4B-it-Q8_0.gguf --alias gemma4 --port 8080 -c 16384 -ngl 99
 
-Q6_K ≈ 23 GB and Q8_0 ≈ 27 GB do not fit into 16 GB of VRAM, so some layers are offloaded to the CPU. This is slower than the NVFP4 pack but closer to BF16 in quality. For comparison, Basalt reports KLD 0.0293 for NVFP4-F8 versus 0.0146 for GGUF Q4_K_M.
+Q6_K ≈ 23 GB and Q8_0 ≈ 27 GB do not fit into 16 GB of VRAM, so some layers are offloaded to the CPU: slower than the NVFP4 pack, but closer to BF16 in quality (KLD 0.0146 for GGUF Q4_K_M versus 0.0293 for NVFP4-F8).
 
-Important: `-c` (or `--max-context`) should be at least 8192, preferably 16384. At 4096 the reply to a 10k-character chunk is cut off with `finish_reason: length`; the tool splits such chunks automatically, but that is noticeably slower. The tool also sends `reasoning_effort: none` so that model reasoning does not leak into the JSON.
-
-## Usage
+Important: context should be at least 8192, preferably 16384+. At 4096 the reply to a 10k-character chunk is cut off with `finish_reason: length`; the tool splits such chunks automatically, but that is noticeably slower. The tool also sends `reasoning_effort: none` so model reasoning does not leak into the JSON## Usage
 
 HTML GUI (recommended):
 

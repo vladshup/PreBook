@@ -12,6 +12,10 @@ import zipfile
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from dict_norm import apply_dict
+from norm_steps import normalize_llm
+
+BASE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 VERSION = "0.1.1"
 
 SYSTEM_PROMPT = """Ты редактор текста для многоголосой озвучки моделью Fish Audio Drama 3.
@@ -43,7 +47,7 @@ TINY_SYSTEM_PROMPT = """Ты редактор аудиокниги для tiny-v
 поле text дословно повторяет входной текст, а конкатенация всех text равна входному тексту.
 Сохраняй пунктуацию и порядок абзацев.
 
-Повествование и авторские пояснения помечай ♂ (M1). Фразу вида «— Привет! — сказал Иван.» не разрывай на отдельные реплики.
+Повествование и авторские пояснения помечай ♂ (M1). Если внутри женской реплики есть авторское пояснение или указание на говорящего («— сказала Ульяна», «произнесла она», «глядя ему в глаза»), обязательно выдели его в ОТДЕЛЬНЫЙ фрагмент с голосом M1. Саму реплику без пояснений на части не разрывай.
 
 Ответь только компактным JSON-массивом без пояснений:
 [{"voice":"M1|F1","name":"Имя или пусто","text":"дословный фрагмент","mark":""}]
@@ -66,6 +70,7 @@ class Config:
     endpoint: str = "http://127.0.0.1:8080/v1/chat/completions"
     model: str = "gemma4"
     do_normalize: bool = True
+    do_llm_norm: bool = True
     do_intonation: bool = True
     do_voices: bool = True
     chunk_chars: int = 10000
@@ -257,8 +262,8 @@ def _call_llm(prompt: str, cfg: Config, log,
         "reasoning_effort": "none",
     }
     ctx = _context_size(cfg)
-    if ctx:
-        body["max_tokens"] = max(256, ctx - len(prompt) // 3 - len(system_prompt) // 3 - 16)
+    if ctx:  # русский у Gemma ~0.8 токена/символ — считаем по верхней границе
+        body["max_tokens"] = max(256, min(8192, ctx - len(prompt) - len(system_prompt) - 64))
     payload = json.dumps(body).encode("utf-8")
     for attempt in range(2):
         try:
@@ -346,9 +351,13 @@ def _apply_segments(original: str, segments: list, cfg: Config, registry: dict[s
                 cut = len(prefix) - len(line) + dash.start(1)
                 prefix = prefix[:cut] + prefix[cut + len(dash.group(1)) :]
                 frag = dash.group(1) + " " + frag.lstrip()
-            trimmed = prefix.rstrip(" \t")
-            head = trimmed.rstrip("\n")
-            sep = "\n\n" if len(trimmed) - len(head) >= 2 else (" " if head else "")
+            if "\n" in prefix:
+                trimmed = prefix.rstrip(" \t")
+                head = trimmed.rstrip("\n")
+                sep = "\n\n" if len(trimmed) - len(head) >= 2 else (" " if head else "")
+            else:  # смена голоса внутри строки — начинаем новую реплику с абзаца
+                head = prefix.rstrip(" \t")
+                sep = "\n\n" if prefix and out else ""
             out.extend((head, sep, tag + " ", frag.lstrip()))
         else:
             out.extend((prefix, frag))
@@ -418,6 +427,9 @@ def run_batch(in_dir: Path, out_dir: Path, cfg: Config, log=print, cancel=None) 
             for stem, text in read_input(path):
                 if cfg.do_normalize:
                     text = normalize(text)
+                    text = apply_dict(text, BASE / "norm_dict.txt")
+                    if cfg.do_llm_norm and not (cancel is not None and cancel.is_set()):
+                        text = normalize_llm(text, cfg, log, cancel, _call_llm)
                 text = tag_text(text, cfg, log, cancel)
                 target = out_dir / f"{stem}.txt"
                 target.write_text(text, "utf-8")

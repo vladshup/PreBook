@@ -10,7 +10,8 @@ const I18N = {
     hint: 'Нужен запущенный сервер LLM с OpenAI-совместимым API. Drama 3 → <|speaker:N|> и ремарки; Tiny-Vanya → ♂/♀, ремарки отбрасываются.',
     input_dir: 'Папка input', output_dir: 'Папка output', profile: 'Формат',
     endpoint: 'llama-server URL', model: 'Модель (alias)', chunk_chars: 'Фрагмент, симв.',
-    temperature: 'Temperature', timeout: 'Таймаут, с', do_normalize: 'Нормализация', do_intonation: 'Интонация [ремарки]',
+    temperature: 'Temperature', timeout: 'Таймаут, с', do_normalize: 'Нормализация',
+    do_llm_norm: 'LLM-нормализация', do_intonation: 'Интонация [ремарки]',
     do_voices: 'Голоса', run: 'Обработать папку', stop: 'Стоп', exit: 'Выход', journal: 'Журнал',
     st_idle: 'ожидание', st_running: 'обработка…', st_done: 'готово',
     st_error: 'ошибка', st_cancelled: 'остановлено',
@@ -22,7 +23,8 @@ const I18N = {
     hint: 'A running LLM server with an OpenAI-compatible API is required. Drama 3 → <|speaker:N|> and intonation tags; Tiny-Vanya → ♂/♀, intonation tags are dropped.',
     input_dir: 'Input folder', output_dir: 'Output folder', profile: 'Format',
     endpoint: 'llama-server URL', model: 'Model (alias)', chunk_chars: 'Chunk, chars',
-    temperature: 'Temperature', timeout: 'Timeout, s', do_normalize: 'Normalization', do_intonation: 'Intonation [tags]',
+    temperature: 'Temperature', timeout: 'Timeout, s', do_normalize: 'Normalization',
+    do_llm_norm: 'LLM normalization', do_intonation: 'Intonation [tags]',
     do_voices: 'Voices', run: 'Process folder', stop: 'Stop', exit: 'Exit', journal: 'Log',
     st_idle: 'idle', st_running: 'processing…', st_done: 'done',
     st_error: 'error', st_cancelled: 'stopped',
@@ -67,6 +69,7 @@ async function loadSettings() {
     $('temperature').value = s.temperature;
     $('timeout').value = s.timeout;
     $('do_normalize').checked = !!s.do_normalize;
+    $('do_llm_norm').checked = s.do_llm_norm !== false;
     $('do_intonation').checked = !!s.do_intonation;
     $('do_voices').checked = !!s.do_voices;
     if (s.version) $('version').textContent = 'v' + s.version;
@@ -102,7 +105,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         profile: $('profile').value, endpoint: $('endpoint').value.trim(),
         model: $('model').value.trim(), chunk_chars: Number($('chunk_chars').value),
         temperature: Number($('temperature').value), timeout: Number($('timeout').value),
-        do_normalize: $('do_normalize').checked, do_intonation: $('do_intonation').checked,
+        do_normalize: $('do_normalize').checked, do_llm_norm: $('do_llm_norm').checked,
+        do_intonation: $('do_intonation').checked,
         do_voices: $('do_voices').checked,
       }),
     });
