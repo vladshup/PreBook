@@ -13,8 +13,17 @@ a = Analysis(
     hiddenimports=['fastapi', 'pydantic', 'uvicorn'] + collect_submodules('uvicorn') + collect_submodules('ruaccent'),
     hookspath=[],
     runtime_hooks=[],
-    excludes=[],
+    # ruaccent needs transformers/onnxruntime only; its optional torch/pandas/
+    # diffusers/gradio backends must not bloat the exe (they are import-guarded).
+    excludes=['torch', 'torchvision', 'torchaudio', 'diffusers', 'gradio', 'gradio_client',
+              'pandas', 'scipy', 'sklearn', 'accelerate', 'bitsandbytes', 'numba', 'llvmlite',
+              'sympy', 'networkx', 'numexpr', 'tables', 'pyarrow', 'matplotlib'],
 )
+
+# CPU-only ONNX + YO tokenizer: drop GPU/audio DLLs pulled by optional hooks.
+_DROP = ('\\torch\\lib\\', 'onnxruntime_providers_cuda', 'onnxruntime_providers_tensorrt',
+         '\\av.libs\\', '\\_soundfile_data\\', 'onnx_cpp2py_export')
+a.binaries = [x for x in a.binaries if not any(s in x[1].lower() for s in _DROP)]
 
 pyz = PYZ(a.pure)
 exe = EXE(

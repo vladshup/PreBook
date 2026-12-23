@@ -143,7 +143,7 @@ class PreBookTests(unittest.TestCase):
             root = Path(tmp)
             (root / "input").mkdir()
             (root / "input" / "book.txt").write_text("Все елки зеленые.", "utf-8")
-            cfg = Config(do_normalize=True, do_llm_norm=True,
+            cfg = Config(do_normalize=True, do_yo=True, do_llm_norm=True,
                          do_voices=False, do_intonation=False)
             events = []
 
@@ -163,6 +163,31 @@ class PreBookTests(unittest.TestCase):
             self.assertEqual(events, ["yo", "llm"])
             self.assertEqual((root / "output" / "book.txt").read_text("utf-8"),
                              "Все ёлки зеленые.\n")
+
+    def test_batch_skips_yo_when_disabled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "input").mkdir()
+            (root / "input" / "book.txt").write_text("Все елки зеленые.", "utf-8")
+            cfg = Config(do_normalize=False, do_yo=False, do_llm_norm=False,
+                         do_voices=False, do_intonation=False)
+            with patch("prebook.restore_yo", side_effect=AssertionError("yo must not run")):
+                result = run_batch(root / "input", root / "output", cfg, log=lambda _: None)
+            self.assertEqual(result, (1, 0))
+            self.assertEqual((root / "output" / "book.txt").read_text("utf-8"),
+                             "Все елки зеленые.")
+
+    def test_yo_works_without_basic_normalization(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "input").mkdir()
+            (root / "input" / "book.txt").write_text("Все елки", "utf-8")
+            cfg = Config(do_normalize=False, do_yo=True, do_llm_norm=False,
+                         do_voices=False, do_intonation=False)
+            with patch("prebook.restore_yo", side_effect=lambda text, log: text.replace("елки", "ёлки")):
+                result = run_batch(root / "input", root / "output", cfg, log=lambda _: None)
+            self.assertEqual(result, (1, 0))
+            self.assertEqual((root / "output" / "book.txt").read_text("utf-8"), "Все ёлки")
 
 
 if __name__ == "__main__":

@@ -71,6 +71,7 @@ class Config:
     endpoint: str = "http://127.0.0.1:8080/v1/chat/completions"
     model: str = "gemma4"
     do_normalize: bool = True
+    do_yo: bool = True
     do_llm_norm: bool = True
     do_intonation: bool = True
     do_voices: bool = True
@@ -429,10 +430,10 @@ def run_batch(in_dir: Path, out_dir: Path, cfg: Config, log=print, cancel=None) 
                 if cfg.do_normalize:
                     text = normalize(text)
                     text = apply_dict(text, BASE / "norm_dict.txt")
-                    if not (cancel is not None and cancel.is_set()):
-                        text = restore_yo(text, log)
-                        if cfg.do_llm_norm:
-                            text = normalize_llm(text, cfg, log, cancel, _call_llm)
+                if cfg.do_yo and not (cancel is not None and cancel.is_set()):
+                    text = restore_yo(text, log)
+                if cfg.do_llm_norm and not (cancel is not None and cancel.is_set()):
+                    text = normalize_llm(text, cfg, log, cancel, _call_llm)
                 text = tag_text(text, cfg, log, cancel)
                 target = out_dir / f"{stem}.txt"
                 target.write_text(text, "utf-8")
