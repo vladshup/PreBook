@@ -1,6 +1,6 @@
 # PreBook
 
-[![release](https://img.shields.io/badge/release-v0.1.1-green)](https://github.com/vladshup/PreBook/releases/tag/v0.1.1)
+[![release](https://img.shields.io/badge/release-v0.2.0-green)](https://github.com/vladshup/PreBook/releases/tag/v0.2.0)
 
 **Русский** · [English](README.en.md)
 
