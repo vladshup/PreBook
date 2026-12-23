@@ -17,7 +17,7 @@ from norm_steps import normalize_llm
 from yo_norm import restore_yo
 
 BASE = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 
 SYSTEM_PROMPT = """Ты редактор текста для многоголосой озвучки моделью Fish Audio Drama 3.
 Расставляй теги, НЕ изменяя содержимое текста.
