@@ -93,3 +93,6 @@ This produces `dist\PreBook.exe` (one-file, windowed build). The LLM server (Bas
     python -m unittest -v test_prebook.py
 
 Limitation: the hyphenation heuristic does not know every compound word — check `_PREFIXES` in `prebook.py` if you see a glued "из-за".
+## Credits
+
+The LLM normalization pipeline (`все/всё`, numbers, ALL-CAPS, abbreviations, surgical `patch`) is inspired by **[LLMnorm-GUI](https://4pda.to/forum/index.php?showtopic=1110815)**. Thanks to its author — [azimutspb](https://4pda.to/forum/index.php?showuser=143832).

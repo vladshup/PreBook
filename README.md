@@ -93,3 +93,6 @@ HTML-GUI (рекомендуется):
     python -m unittest -v test_prebook.py
 
 Ограничение: эвристика переносов не знает все составные слова — проверьте `_PREFIXES` в `prebook.py`, если встретите склеенный «из-за».
+## Благодарности
+
+Идея и шаги LLM-нормализации (`все/всё`, числа, капс, аббревиатуры, точечный `patch`) заимствованы из **[LLMnorm-GUI](https://4pda.to/forum/index.php?showtopic=1110815)**. Спасибо его автору — [azimutspb](https://4pda.to/forum/index.php?showuser=143832).
